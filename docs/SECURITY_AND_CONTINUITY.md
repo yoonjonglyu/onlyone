@@ -1,61 +1,63 @@
-# OnlyOne — 보안과 지속성
+# OnlyOne — Security and Continuity
 
-## 1. 인증 근본의 독립성
+[English README](../README.md) · [한국어](ko/SECURITY_AND_CONTINUITY.md)
 
-Google, Apple, GitHub, 메일, 전화번호 중 어느 것도 가입·로그인·복구의 필수 공급자가 아니다. MVP는 자체 도메인의 WebAuthn 패스키 기반 가입과 인증을 우선한다. 자격 증명 생성 시 서버가 challenge를 생성·단기 보관하고 서명·origin·RP ID·사용자 검증값을 검증한다. 생체 원본은 수집하지 않으며 클라이언트의 운용체계/보안키가 인증한다.
+## 1. Independent authentication
 
-사용자에게 두 번째 독립 패스키(예: 별도 하드웨어 보안키)와 오프라인 일회용 복구 코드를 권장한다. 동기화형 패스키는 특정 플랫폼의 클라우드 계정에 종속될 수 있으므로 그것만 단독 수단으로 두지 않는다. 외부 소셜 계정 연결은 후속 선택지이며, 로그인 편의용 수단일 뿐 신원의 소유자나 식별자는 아니다.
+Google, Apple, GitHub, email, and phone numbers are not mandatory providers for registration, authentication, or recovery. The MVP prioritizes WebAuthn passkey enrollment and authentication under its own domain. During credential creation, the server generates and temporarily stores a challenge, and verifies the signature, origin, RP ID, and user verification. OnlyOne does not collect raw biometric data; the operating system or security key authenticates the user.
 
-## 2. 계정 복구
+Encourage a second independent passkey (e.g. a separate hardware security key) and offline one-time recovery codes. Synced passkeys can depend on a platform cloud account, so never rely on them as the sole recovery method. External social account links are optional future methods for convenience, rather than the owner or identifier of an identity.
 
-- 온전한 다른 수단으로 본인 검증 → 손상된 수단을 폐기하고 새 수단 등록 → 필요 시 기존 세션·토큰 계열 폐기 → 같은 identity_id 유지.
-- 복구 코드는 높은 엔트로피의 CSPRNG 기반 1회용 값으로 생성하고 해시 저장. 생성 시 한 번 표시, 보관 안내, 온라인 시도 제한, 사용 직후 소모 처리; 새 패스키 등록에 사용. 재발급 때 기존 코드 폐기.
-- 패스키 추가·외부 연결·복구 코드 재발급·전체 로그아웃·삭제는 최근 인증/step-up을 요구.
-- 모든 인증·복구 수단 분실 시 보안상 신원 소유권을 증명할 수 없다. 운영자 이메일 변경 등 수동 우회로 소유권을 탈취할 수 있게 하지 않는다. 가입 시 안전한 복구 준비를 안내.
-- 연동 과정에서는 이미 로그인한 사용자의 재인증과 연결될 외부 계정의 소유권을 모두 확인한다. 이메일 일치만으로 병합 금지.
+## 2. Account recovery
 
-## 3. 위협 대응
+- Verify the user through an intact alternative method, revoke compromised credentials, register a replacement, revoke existing sessions/token families when needed, and preserve the same identity_id.
+- Generate high-entropy, CSPRNG-based single-use recovery codes. Store hashes, display once, explain secure storage, limit online attempts, atomically consume on use, and use verified recovery to enroll a new passkey. Invalidate old codes upon regeneration.
+- Adding passkeys or external account links, regenerating recovery codes, global sign-out, and deletion require recent authentication or step-up verification.
+- If all authentication and recovery methods are lost, ownership cannot be securely proven. Do not enable an operator to seize an identity through a manual email change or bypass. Guide users toward recovery preparedness during registration.
+- Linking authentication methods requires proof of the signed-in user's identity and control of the external account. Never merge by matching email alone.
 
-| 위협 | 통제 방향 |
+## 3. Threat controls
+
+| Threat | Control |
 | --- | --- |
-| 로그인 CSRF / replay | state, nonce, PKCE S256, 1회용 코드, 단기 만료 |
-| 리다이렉트 탈취 | 정확한 URI 사전 등록, wildcard/오픈 리다이렉트 금지, HTTPS |
-| 피싱 및 비밀번호 탈취 | WebAuthn의 RP 바인딩, 사용자 검증, 독립 수단 |
-| 토큰 유출 | 짧은 access TTL, audience 제한, RT rotation/reuse 감지와 가족 단위 폐기; BFF HttpOnly/Secure/SameSite 쿠키 |
-| 인증 서버 공격 | 제한된 속도·분산 방어, 계정 열거 방지, 위험한 요청만 제한, 정상 복구 경로 유지 |
-| 브라우저 공격 | CSP, 엄격한 CORS, CSRF 보호, 보안 헤더, 민감 토큰 localStorage 미저장 |
-| 키 유출 | 별도 키 저장소, 최소 권한, kid rotation, 긴급 폐기·재인증 |
-| 운영자 권한 남용 | 비밀번호/생체 원본 없음, 민감 관리의 승인/감사, 운영자의 사용자 임의 제재·가장 기능 금지 |
-| 연쇄 계정 차단 | 서비스별 grant·subject·권한 격리; 제재 데이터 수집/공유 금지 |
+| Login CSRF / replay | state, nonce, PKCE S256, one-time codes, short expiry |
+| Redirect interception | Exact pre-registered URIs, no wildcard/open redirects, HTTPS |
+| Phishing and password theft | WebAuthn RP binding, user verification, independent methods |
+| Token leakage | Short access TTL, audience restrictions, RT rotation/reuse detection and family revocation; BFF HttpOnly/Secure/SameSite cookies |
+| Attacks on authentication server | Rate limits, distributed defense, anti-enumeration, narrowly restrict risky requests and retain safe recovery |
+| Browser attacks | CSP, strict CORS, CSRF protection, security headers, no sensitive tokens in localStorage |
+| Key compromise | Separate key store, least privilege, kid rotation, emergency revocation and reauthentication |
+| Operator abuse | No raw passwords/biometrics, sensitive actions approved/audited, prohibition on arbitrary suspension and impersonation |
+| Cascading suspensions | Separate grants, subjects and permissions per service; no collection/sharing of sanctions |
 
-추천 MVP 기본값(조정·실측 필요): authorization code 최대 2분, access token 5~10분, ID Token 5분, refresh token 유휴 30일/최대 90일, 회전 사용. 세션·코드·refresh 상태는 트랜잭션/원자적으로 소비하고 폐기한다. implicit grant와 resource owner password grant는 제공하지 않는다. confidential client는 안전한 서버 인증, public client는 비밀을 포함하지 않는다.
+Suggested MVP defaults (subject to tuning and validation): authorization code up to 2 minutes, access token 5–10 minutes, ID Token 5 minutes, refresh token idle 30 days / maximum 90 days with rotation. Consume and revoke sessions, codes, and refresh state atomically. Do not implement implicit grant or resource owner password grant. Confidential clients authenticate securely on the server; public clients contain no secret.
 
-## 4. 제재와 보안 사건의 구분
+## 4. Distinguish sanctions from security incidents
 
-| 사건 | OnlyOne 처리 |
+| Event | OnlyOne response |
 | --- | --- |
-| 서비스 A가 사용자 이용 중지 | 조치하지 않음. A가 자기 앱에서 권한 제한 |
-| A 연결 해제 | A grant/refresh 폐기; B/C와 identity 보존 |
-| Google 등 연결 수단 중지 | 해당 선택 수단이 실패; 독립 자체 수단으로 같은 ID 복구 |
-| 키/세션 탈취 | 해당 credential/session/family 폐기, 안전한 인증 가능 |
-| 악성 OAuth 클라이언트 | 해당 client와 grant 정지; 다른 앱과 사용자 신원 보존 |
-| 의무적 제한 | 최소 범위·기간, 필요 시 검토·이의 절차와 감사·통지 |
-| 사용자의 탈퇴 요청 | 동의와 세션 폐기, 법적 보존 요구를 검토한 최소 잔여정보 관리 및 본인 데이터 삭제 |
+| Service A suspends a user | None. A restricts its app's own permissions |
+| A disconnected | Revoke A grant/refresh tokens; preserve B/C and identity |
+| Google or other linked method suspended | Optional method fails; recover same ID with independent native methods |
+| Credential/session stolen | Revoke affected credential/session/family; retain safe authentication |
+| Malicious OAuth client | Disable affected client and grant; preserve other apps and user identities |
+| Mandatory restriction | Narrow scope and duration; review, appeal, audit and notice when appropriate |
+| User requests deletion | Revoke consent and sessions; delete personal data and manage only minimal records required by applicable obligations |
 
-사이버 공격을 허용하거나 개별 서비스의 정당한 접근 제한을 무력화하는 것이 목표가 아니다. 사용자의 근본 정체성을 임의로 박탈하지 않는 것이 목표다.
+The goal is not to enable attacks or circumvent legitimate service access restrictions. It is to prevent arbitrary deprivation of a user's underlying identity.
 
-## 5. 서비스 지속성
+## 5. Service continuity
 
-정체성 지속성과 서비스 무중단 목표를 별도로 관리한다. 실제 인프라에는 장애 가능성이 있으며 100% SLA를 약속하지 않는다.
+Manage identity continuity separately from uptime objectives. Real infrastructure can fail; no 100% SLA is promised.
 
-- 출시 전: 단일 안정 issuer/RP ID, 도메인 자동 갱신과 소유권 복구, 인증서 자동 갱신, 만료·비용 경보, 공급자와 무관한 Docker+Postgres 복원 가능성 검증. DB/서명키는 분리된 암호화 백업과 복구 절차 마련.
-- 안정화: 별도 장애 영역의 DB 백업·PITR, 사본의 복구 훈련, 무중단 배포/롤백, 상태 페이지·헬스 체크·가용성 기록. 제안 목표 99.9% 월간 가용성, RPO 15분, RTO 60분. 유료 인프라와 복구 훈련으로 충족을 검증하기 전에는 목표일 뿐이다.
-- 장기: 운영사·호스팅 종료 대비 공개 표준, 공개 가능한 서버 코드/배포 규격, 보호된 운영 인수인계, DNS·DB·키 교체 Runbook, 중요한 변경의 사용자 통지.
-- RP의 기존 로컬 세션은 위험도에 따라 issuer 장애 시 안전한 범위에서 제한된 유예를 두고 JWKS 공개키를 제한된 시간 캐시. 새 인증은 실패 시 명확한 안내; 서명 검증을 우회하지 않는다.
-- 정체성과 subject 매핑을 백업·복원하되, 새로운 공개 issuer 도메인으로 바꾸면 RP의 `(iss, sub)` 매핑과 패스키 RP ID 문제가 생긴다. 도메인 유지/서비스 이전 계약이 핵심이며 새 issuer로의 동일 ID 전환은 RP 참여와 소유권 검증 없이 자동 보장되지 않는다.
+- Before launch: stable issuer/RP ID, domain renewal and ownership recovery, certificate renewal, expiry/cost alerts, and verified provider-independent Docker/Postgres restoration. Maintain separate encrypted database/key backups and recovery procedures.
+- Stabilization: backups and PITR across failure domains, restore drills, safe deployments and rollback, a status page, health checks, availability records. Proposed objectives: 99.9% monthly availability, RPO 15 minutes, RTO 60 minutes. These are goals, not promises, until validated through funded infrastructure and recovery drills.
+- Long term: open standards, publishable server and deployment specifications, protected operational handover, DNS/database/key migration runbooks, user notification of material changes.
+- Existing RP sessions may have a limited, risk-appropriate grace period during issuer outages; cache JWKS public keys for a bounded duration. Fail new authentication with a clear message; never bypass signature verification.
+- Back up and restore identity and subject mappings. Moving to a different public issuer domain creates RP `(iss, sub)` mapping and WebAuthn RP ID challenges. Domain continuity and a service migration agreement are critical. Seamless migration to a new issuer cannot be guaranteed without RP cooperation and verified ownership.
 
-## 6. 데이터·운영
+## 6. Data and operations
 
-개인정보 최소수집(임의 계정명, 선택 표시명·이메일, 공개키, 동의/보안기록), 토큰/복구 비밀/API 원문 로그 금지. 서비스 간 로그인 추적 공개 금지. 서비스별 subject, scope 및 사용자 동의로 격리. 개인정보 처리방침·보관/삭제 기간·운영지/운영자 책임과 국외이전 범위 등은 공개 출시 전 실제 관할 법률과 운영구성에 맞추어 별도 검토한다.
+Minimize personal data: optional account/display name, optional email, public keys, consent and security records. Never log raw tokens, recovery secrets, or API payloads containing such secrets. Do not expose cross-service login tracking. Isolate through per-service subjects, scopes, and user consent. Before public launch, review the privacy policy, retention/deletion periods, operating jurisdiction and responsibilities, and any cross-border data transfers against applicable law and the actual deployment.
 
-참고: [OAuth 2.0 Security BCP](https://www.rfc-editor.org/rfc/rfc9700), [WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/), [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html).
+References: [OAuth 2.0 Security BCP](https://www.rfc-editor.org/rfc/rfc9700), [WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/), [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html).
